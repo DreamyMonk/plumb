@@ -246,7 +246,7 @@ export function ChatPage() {
 
   return (
     <div className="flex min-h-screen">
-      <aside className="hidden lg:block w-56 shrink-0 border-r border-line sticky top-0 h-screen overflow-y-auto p-2">
+      <aside className="w-44 lg:w-56 shrink-0 border-r border-line sticky top-0 h-screen overflow-y-auto p-2">
         <Button className="w-full mb-2" onClick={reset}><Plus size={14} /> New chat</Button>
         {chats?.map((chat) => (
           <div key={chat.id} className={`group flex items-center rounded-md ${chat.id === activeId ? "bg-surface-2" : "hover:bg-surface-2"}`}>

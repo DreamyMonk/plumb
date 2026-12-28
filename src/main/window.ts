@@ -34,7 +34,7 @@ export function createWindow(settings: SettingsStore): BrowserWindow {
   const window = new BrowserWindow({
     width: saved?.width ?? 1280,
     height: saved?.height ?? 840,
-    minWidth: 760,
+    minWidth: 860,
     minHeight: 520,
     show: false,
     title: "Plumb",

@@ -11,6 +11,9 @@ const root = fs.mkdtempSync(path.join(os.tmpdir(), "plumb-app-"));
 const userData = path.join(root, "user-data");
 // Keep the window in view when taking pictures: capturing a covered one can crash its page.
 const shots = process.env.PLUMB_SCREENSHOTS;
+// The smallest window the app allows, where anything that doesn't fit shows up.
+fs.mkdirSync(userData);
+fs.writeFileSync(path.join(userData, "settings.json"), JSON.stringify({ window: { width: 860, height: 640, maximized: false } }));
 const ai = await startFakeAi();
 const env = { ANTHROPIC_BASE_URL: ai.url };
 let app = await launch(userData, env);
