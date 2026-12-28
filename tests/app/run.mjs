@@ -136,7 +136,10 @@ await check("refuses a wrong API key with a clear message", async (page) => {
   await page.getByText("rejected the API key").waitFor();
 });
 
+let savesKeys = true;
 await check("saves an API key encrypted", async (page) => {
+  // A Linux computer without a keyring keeps the key only until the app closes.
+  savesKeys = (await page.evaluate(() => window.plumb.settings.get())).canSaveSecrets;
   await page.getByLabel("API key").fill("sk-test-good");
   await page.getByRole("button", { name: "Save key" }).click();
   await page.getByText("Your API key works.").waitFor();
@@ -189,7 +192,7 @@ await check("keeps everything after closing and reopening", async () => {
   watch(app.page);
   await app.page.getByRole("heading", { name: "Tables" }).waitFor();
   assert.equal((await api(app.page, "/api/datasets")).data.length, 4);
-  assert.equal((await app.page.evaluate(() => window.plumb.settings.get())).apiKey, "saved");
+  assert.equal((await app.page.evaluate(() => window.plumb.settings.get())).apiKey, savesKeys ? "saved" : "none");
 });
 
 await check("reports no errors on any screen", () => assert.deepEqual(problems, []));
