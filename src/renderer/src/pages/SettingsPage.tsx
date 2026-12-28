@@ -143,6 +143,7 @@ export function SettingsPage() {
             <div className="flex gap-4 text-[13px]">
               <a className="text-accent underline" href={SOURCE_URL} target="_blank" rel="noreferrer noopener">Source code</a>
               <a className="text-accent underline" href={`${SOURCE_URL}/blob/main/LICENSE`} target="_blank" rel="noreferrer noopener">License</a>
+              <a className="text-accent underline" href={`${SOURCE_URL}/security/advisories/new`} target="_blank" rel="noreferrer noopener">Report a security problem</a>
             </div>
           </Section>
         </div>

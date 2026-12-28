@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- A link in Settings to report a security problem privately
+
 ## 0.2.0 (2026-12-28)
 
 Plumb is now a desktop app, and open source under the GNU AGPL, version 3 or later.
