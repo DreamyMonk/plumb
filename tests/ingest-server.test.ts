@@ -13,7 +13,7 @@ const freePort = () =>
       probe.close(() => resolve(port));
     });
   });
-const settings = (ingestPort: number) => ({ apiKey: null, kafkaUsername: null, kafkaPassword: null, ingestPort, ingestLan: false });
+const settings = (ingestPort: number) => ({ ai: { provider: "anthropic" as const, model: "", address: "", key: null }, kafkaUsername: null, kafkaPassword: null, ingestPort, ingestLan: false });
 const stream: StoredStream = {
   id: "s1", name: "orders", kind: "http", target: "table", dedupeKey: "id", eventTable: null, table: null, status: "active",
   createdAt: new Date().toISOString(), rowsReceived: 0, rowsDuplicate: 0, rowsRejected: 0, cellsRejected: 0,

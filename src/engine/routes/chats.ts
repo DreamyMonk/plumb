@@ -3,6 +3,7 @@ import type { ChatEvent, UiMessage, UiPart } from "@shared/types";
 import { z } from "zod";
 import { runChatTurn } from "../ai/chat";
 import { aiErrorMessage } from "../ai/client";
+import { upgradeChat } from "../ai/transcript";
 import { json, ndjson, notFound } from "../http/respond";
 import type { Routes } from "../http/router";
 import { chats, newId } from "../storage/store";
@@ -16,7 +17,7 @@ export const chatRoutes: Routes = {
 
   "POST /api/chats": async () => {
     const now = new Date().toISOString();
-    const chat = { id: newId(), title: "New chat", createdAt: now, updatedAt: now, api: [], ui: [] };
+    const chat = { id: newId(), title: "New chat", createdAt: now, updatedAt: now, turns: [], ui: [] };
     await chats.save(chat);
     return json(chat);
   },
@@ -34,8 +35,9 @@ export const chatRoutes: Routes = {
   "POST /api/chats/:id/messages": async (request, { id }) => {
     const parsed = z.object({ text: z.string().min(1).max(20000) }).safeParse(await request.json().catch(() => null));
     if (!parsed.success) return json({ error: "Empty message." }, 400);
-    const chat = await chats.get(id).catch(() => null);
-    if (!chat) return notFound("Chat");
+    const saved = await chats.get(id).catch(() => null);
+    if (!saved) return notFound("Chat");
+    const chat = upgradeChat(saved);
     const { text } = parsed.data;
 
     return ndjson<ChatEvent>(request, async (emit, signal) => {

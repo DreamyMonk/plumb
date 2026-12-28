@@ -20,7 +20,7 @@ const PHONES = /(?<![\w.+-])\+?\(?\d[\d ().-]{5,18}\d(?![\w.])/g;
  *
  * Tokens come from a keyed hash, so a value always gets the same token on this machine and
  * the token can't be reversed without the key, which never leaves the machine. Token to
- * value pairs are kept so Claude's SQL and answers can be translated back locally.
+ * value pairs are kept so the AI's SQL and answers can be translated back locally.
  */
 export class Masker {
   readonly tokens: Record<string, string>;
@@ -57,7 +57,7 @@ export class Masker {
   }
 
   /**
-   * The safety net for any text bound for Claude: values already known to be personal are
+   * The safety net for any text bound for the AI: values already known to be personal are
    * swapped wherever they appear (for example inside a database error that quotes them),
    * then the shape-based patterns run.
    */

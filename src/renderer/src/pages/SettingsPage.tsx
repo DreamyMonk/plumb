@@ -1,7 +1,7 @@
 import type { Preferences, SettingsView } from "@shared/desktop";
 import { FolderOpen } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { ApiKeyForm } from "@/components/ApiKeyForm";
+import { AiSetup } from "@/components/AiSetup";
 import { BringOver } from "@/components/BringOver";
 import { Button, Card, Field, inputClass, Note, PageHeader, Spinner } from "@/components/ui";
 import { notifySettings } from "@/lib/client";
@@ -105,9 +105,8 @@ export function SettingsPage() {
         <div className="space-y-4">
           {settings.canSaveSecrets ? null : <Note>This computer has no secure place to save secrets, so keys and passwords are forgotten when Plumb closes.</Note>}
 
-          <Section title="AI" about="Chat, AI review, metric suggestions and dashboard building send table and column names, statistics and small samples to an online AI service, with personal data masked first. You pay that service for what you use. Everything else runs on this computer.">
-            <ApiKeyForm saved={settings.apiKey === "saved"} onSaved={setSettings} />
-            {settings.apiKey === "environment" ? <p className="mt-2 text-[12.5px] text-ink-3">Using the key from the ANTHROPIC_API_KEY environment variable.</p> : null}
+          <Section title="AI" about="Chat, AI review, metric suggestions and dashboard building send table and column names, statistics, small samples and query results to the AI service you choose, with personal data masked first. Everything else runs on this computer.">
+            <AiSetup settings={settings} onSaved={setSettings} />
           </Section>
 
           <Section title="Background" about="Streams and alerts work while Plumb is running.">

@@ -9,6 +9,7 @@ import { freePort, launch } from "./launch.mjs";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "plumb-app-"));
 const userData = path.join(root, "user-data");
+// Keep the window in view when taking pictures: capturing a covered one can crash its page.
 const shots = process.env.PLUMB_SCREENSHOTS;
 const ai = await startFakeAi();
 const env = { ANTHROPIC_BASE_URL: ai.url };
@@ -132,7 +133,7 @@ for (const [label, heading] of [["Dashboards", "Dashboards"], ["Timeline", "Time
 await check("refuses a wrong API key with a clear message", async (page) => {
   await page.getByRole("complementary").getByRole("link", { name: "Settings" }).click();
   await page.getByLabel("API key").fill("sk-test-bad");
-  await page.getByRole("button", { name: "Save key" }).click();
+  await page.getByRole("button", { name: "Save and test" }).click();
   await page.getByText("rejected the API key").waitFor();
 });
 
@@ -141,8 +142,8 @@ await check("saves an API key encrypted", async (page) => {
   // A Linux computer without a keyring keeps the key only until the app closes.
   savesKeys = (await page.evaluate(() => window.plumb.settings.get())).canSaveSecrets;
   await page.getByLabel("API key").fill("sk-test-good");
-  await page.getByRole("button", { name: "Save key" }).click();
-  await page.getByText("Your API key works.").waitFor();
+  await page.getByRole("button", { name: "Save and test" }).click();
+  await page.getByText("Connected.").waitFor();
   await page.getByText("AI ready").waitFor();
   await shot(page, "settings");
   const file = fs.readFileSync(path.join(userData, "settings.json"), "utf8");
@@ -172,6 +173,36 @@ await check("stops the AI request when Stop is pressed", async (page) => {
   assert.equal(ai.seen.dropped, 1);
 });
 
+await check("switches to a local model, which carries on the same chat", async (page) => {
+  await page.getByRole("complementary").getByRole("link", { name: "Settings" }).click();
+  await page.getByLabel("AI service").selectOption("ollama");
+  await page.getByLabel("Address").fill(ai.url);
+  await page.getByRole("button", { name: "Save and test" }).click();
+  await page.getByText("Now choose a model.").waitFor();
+  await page.locator("input[list]").fill("llama-test");
+  await page.getByRole("button", { name: "Save and test" }).click();
+  await page.getByText("llama-test is ready.").waitFor();
+  await shot(page, "settings-local");
+  const online = ai.seen.messages.length;
+  // A slow computer: the message below is sent before the chat has loaded, and must still go to it.
+  await page.evaluate(() => {
+    const real = window.fetch;
+    window.fetch = async (url, options) => {
+      if (/^\/api\/chats\/[^/]+$/.test(String(url)) && !options?.method) await new Promise((resolve) => setTimeout(resolve, 700));
+      return real(url, options);
+    };
+  });
+  await goTo(page, "Chat");
+  await page.getByText("What is in my data?").first().click();
+  const box = page.getByRole("textbox").last();
+  await box.fill("And now?");
+  await box.press("Enter");
+  await page.getByText("Hello from the local model.").waitFor();
+  assert.equal(ai.seen.messages.length, online, "a local model must not contact the online service");
+  assert.ok(JSON.stringify(ai.seen.local[0].messages).includes("Hello from the test AI."), "the earlier answer must be part of the chat");
+  assert.ok(ai.seen.local[0].options.num_ctx >= 16384);
+});
+
 await check("receives stream data on its own port, which closes afterwards", async (page) => {
   const port = await freePort();
   await page.evaluate((ingestPort) => window.plumb.settings.update({ ingestPort }), port);
@@ -192,13 +223,17 @@ await check("keeps everything after closing and reopening", async () => {
   watch(app.page);
   await app.page.getByRole("heading", { name: "Tables" }).waitFor();
   assert.equal((await api(app.page, "/api/datasets")).data.length, 4);
-  assert.equal((await app.page.evaluate(() => window.plumb.settings.get())).apiKey, savesKeys ? "saved" : "none");
+  assert.equal((await app.page.evaluate(() => window.plumb.settings.get())).ai.keys.anthropic, savesKeys ? "saved" : "none");
 });
 
 await check("reports no errors on any screen", () => assert.deepEqual(problems, []));
 
 await app.quit();
 ai.close();
+if (failures) {
+  const log = path.join(userData, "logs", "plumb.log");
+  console.log(`\nThe app's own log:\n${fs.existsSync(log) ? fs.readFileSync(log, "utf8").slice(-4000) : "(empty)"}`);
+}
 fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 console.log(failures ? `\n${failures} failed` : "\nAll passed");
 process.exit(failures ? 1 : 0);

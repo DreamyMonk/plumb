@@ -2,16 +2,25 @@ import http from "node:http";
 
 /** Stands in for the AI service, so tests cost nothing. Records what it was sent. */
 export async function startFakeAi() {
-  const seen = { messages: [], keys: new Set(), dropped: 0 };
+  const seen = { messages: [], local: [], keys: new Set(), dropped: 0 };
   const server = http.createServer((req, res) => {
     let body = "";
     req.on("data", (chunk) => (body += chunk));
     req.on("end", () => {
+      const json = (data) => res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(data));
+      // The same server also plays a local Ollama, which needs no key.
+      if (req.url === "/api/tags") return json({ models: [{ name: "llama-test:latest" }] });
+      if (req.url === "/api/show") return json({ capabilities: ["completion", "tools"], model_info: { "llama.context_length": 131072 } });
+      if (req.url === "/api/chat") {
+        seen.local.push(JSON.parse(body));
+        res.write(`${JSON.stringify({ message: { role: "assistant", content: "Hello from " }, done: false })}\n`);
+        return res.end(JSON.stringify({ message: { role: "assistant", content: "the local model." }, done: true, done_reason: "stop" }));
+      }
       const key = req.headers["x-api-key"] ?? req.headers.authorization?.replace("Bearer ", "");
       seen.keys.add(key);
       const reply = (status, data) => res.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(data));
       if (key !== "sk-test-good") return reply(401, { type: "error", error: { type: "authentication_error", message: "invalid x-api-key" } });
-      if (req.method === "GET") return reply(200, { type: "model", id: "model", display_name: "Model", created_at: "2026-01-01T00:00:00Z" });
+      if (req.method === "GET") return reply(200, { data: [{ type: "model", id: "claude-sonnet-5-5", display_name: "Model", lifecycle: "active", created_at: "2026-01-01T00:00:00Z" }], has_more: false, first_id: null, last_id: null });
       seen.messages.push(body);
       const send = (event) => res.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
       res.writeHead(200, { "Content-Type": "text/event-stream" });

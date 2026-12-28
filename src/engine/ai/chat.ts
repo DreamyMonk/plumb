@@ -1,23 +1,15 @@
-import Anthropic from "@anthropic-ai/sdk";
-import type {
-  BetaContentBlockParam,
-  BetaMessage,
-  BetaMessageParam,
-  BetaToolResultBlockParam,
-  BetaToolUseBlock,
-} from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import { createHash } from "node:crypto";
-import { streamUnmasker, type Masker } from "../privacy/masker";
+import { streamUnmasker } from "../privacy/masker";
 import { loadPolicy, maskFreeText, newMasker } from "../privacy/policy";
 import { getLinks } from "../analysis/links";
 import { datasets, events, metrics, type StoredChat } from "../storage/store";
 import type { ChatEvent } from "@shared/types";
-import { anthropic, assertUsable, CHAT_BETAS, MODEL } from "./client";
+import { aiOrigin, aiProvider } from "./client";
 import { workspaceContext, type Privacy } from "./context";
+import { AiError, CUT_OFF, type Provider, type StepResult, type ToolCall, type ToolResult, type Turn } from "./providers/types";
 import { runTool, toolDefinitions, toolLabel } from "./tools";
 
 const MAX_STEPS = 16;
-const MAX_JSON_RETRIES = 2;
 
 // Must stay byte-identical across a conversation. Anything that changes per turn
 // (like the table list) goes in a user message.
@@ -41,121 +33,84 @@ Personal data such as names, emails and phone numbers reaches you as tokens like
 
 Write plain Markdown with short paragraphs. Use a table only for exact figures. Don't use images.`;
 
-// Thinking blocks are bound to the exact system prompt and tools that produced them. After
-// an app update changes those, old blocks must go, or replaying them is rejected. The
-// conversation itself is kept.
-const TRANSCRIPT_VERSION = createHash("sha1").update(SYSTEM).update(JSON.stringify(toolDefinitions)).digest("hex");
+// Signed reasoning is bound to the exact system prompt and tools that produced it. After an
+// app update changes those, it must go, or replaying it is rejected.
+const PROMPT_VERSION = createHash("sha1").update(SYSTEM).update(JSON.stringify(toolDefinitions)).digest("hex");
 
-function dropThinking(messages: BetaMessageParam[]): BetaMessageParam[] {
-  return messages.map((message) =>
-    message.role === "assistant" && Array.isArray(message.content)
-      ? { ...message, content: message.content.filter((block) => block.type !== "thinking" && block.type !== "redacted_thinking") }
-      : message,
-  );
-}
-
-function stepRequest(messages: BetaMessageParam[]) {
-  return {
-    model: MODEL,
-    max_tokens: 64000,
-    betas: CHAT_BETAS,
-    fallbacks: "default" as const,
-    system: SYSTEM,
-    tools: toolDefinitions,
-    messages,
-    // Adaptive thinking with display "updates" shows short progress notes between tools
-    // without exposing reasoning. Multistep tool work starts at medium effort on this model.
-    thinking: { type: "adaptive" as const, display: "updates" as const },
-    output_config: { effort: "medium" as const },
-    cache_control: { type: "ephemeral" as const },
-  };
-}
-
-async function runToolCalls(calls: BetaToolUseBlock[], emit: (event: ChatEvent) => void, privacy: Privacy): Promise<BetaToolResultBlockParam[]> {
+async function runToolCalls(calls: ToolCall[], step: number, emit: (event: ChatEvent) => void, privacy: Privacy): Promise<ToolResult[]> {
   return Promise.all(
-    calls.map(async (call): Promise<BetaToolResultBlockParam> => {
+    calls.map(async (call, index): Promise<ToolResult> => {
       const real = privacy.masker.unmaskInput(call.input) as { sql?: unknown };
-      emit({ type: "tool_start", id: call.id, name: call.name, label: toolLabel(call.name, real) });
+      // Some services reuse ids, and the screen needs each step to have its own.
+      const id = `${step}-${index}-${call.id}`;
+      emit({ type: "tool_start", id, name: call.name, label: toolLabel(call.name, real) });
       try {
+        if (call.invalid) throw new Error("The arguments were not a valid JSON object. Call the tool again with valid JSON.");
         const outcome = await runTool(call.name, call.input, privacy);
-        emit({ type: "tool_end", id: call.id, status: "done", detail: outcome.detail, sql: outcome.sql, artifact: outcome.artifact });
-        return { type: "tool_result", tool_use_id: call.id, content: outcome.content };
+        emit({ type: "tool_end", id, status: "done", detail: outcome.detail, sql: outcome.sql, artifact: outcome.artifact });
+        return { id: call.id, name: call.name, content: outcome.content, isError: false };
       } catch (error) {
-        // The user sees the real error; Claude gets it with personal values swapped out.
+        // The user sees the real error; the AI gets it with personal values swapped out.
         const message = error instanceof Error ? error.message : String(error);
-        emit({ type: "tool_end", id: call.id, status: "error", detail: message, sql: typeof real?.sql === "string" ? real.sql : undefined });
-        return { type: "tool_result", tool_use_id: call.id, is_error: true, content: privacy.masker.remask(message) };
+        emit({ type: "tool_end", id, status: "error", detail: message, sql: typeof real?.sql === "string" ? real.sql : undefined });
+        return { id: call.id, name: call.name, content: privacy.masker.remask(message), isError: true };
       }
     }),
   );
 }
 
-async function streamStep(messages: BetaMessageParam[], emit: (event: ChatEvent) => void, signal: AbortSignal, masker: Masker): Promise<BetaMessage | null> {
-  let retries = 0;
-  for (;;) {
-    const stream = anthropic().beta.messages.stream(stepRequest(messages), { signal });
-    // Claude writes tokens; the user reads real values.
-    const text = streamUnmasker(masker);
-    const progress = streamUnmasker(masker);
-    try {
-      for await (const event of stream) {
-        if (event.type !== "content_block_delta") continue;
-        if (event.delta.type === "text_delta") emit({ type: "text", delta: text.push(event.delta.text) });
-        else if (event.delta.type === "thinking_delta") emit({ type: "progress", delta: progress.push(event.delta.thinking) });
-      }
-      emit({ type: "text", delta: text.flush() });
-      emit({ type: "progress", delta: progress.flush() });
-      return await stream.finalMessage();
-    } catch (error) {
-      // The only thing worth retrying here is a tool input the SDK couldn't parse at all.
-      if (error instanceof Anthropic.APIError || signal.aborted || retries++ >= MAX_JSON_RETRIES) throw error;
-    }
-  }
+async function runStep(provider: Provider, turns: Turn[], origin: string, emit: (event: ChatEvent) => void, signal: AbortSignal, { masker }: Privacy): Promise<StepResult> {
+  // The AI writes tokens; the user reads real values.
+  const text = streamUnmasker(masker);
+  const progress = streamUnmasker(masker);
+  const result = await provider.step({
+    system: SYSTEM,
+    tools: toolDefinitions,
+    turns,
+    origin,
+    signal,
+    onText: (delta) => emit({ type: "text", delta: text.push(delta) }),
+    onProgress: (delta) => emit({ type: "progress", delta: progress.push(delta) }),
+  });
+  emit({ type: "text", delta: text.flush() });
+  emit({ type: "progress", delta: progress.flush() });
+  return result;
 }
 
 /**
- * Runs one user turn. `chat.api` is only updated if the whole turn finishes, so a failed
+ * Runs one user turn. `chat.turns` is only updated if the whole turn finishes, so a failed
  * turn leaves the transcript exactly as it was and the next attempt can replay it.
  */
 export async function runChatTurn(chat: StoredChat, text: string, emit: (event: ChatEvent) => void, signal: AbortSignal): Promise<void> {
+  // Fixed for the whole turn, even if the user changes the model in Settings meanwhile.
+  const provider = aiProvider();
+  const origin = `${aiOrigin()}|${PROMPT_VERSION}`;
   const list = await datasets.list();
   const privacy: Privacy = { masker: newMasker(chat.masks), policy: await loadPolicy(list) };
   const context = await workspaceContext(list, await events.list(), privacy, await metrics.list(), await getLinks());
-  const content: BetaContentBlockParam[] = [];
-  if (context.hash !== chat.contextHash) content.push({ type: "text", text: context.text });
-  content.push({ type: "text", text: await maskFreeText(privacy.masker, privacy.policy, text) });
-
-  const history = chat.transcriptVersion === TRANSCRIPT_VERSION ? chat.api : dropThinking(chat.api);
-  const messages: BetaMessageParam[] = [...history, { role: "user", content }];
+  const texts = context.hash === chat.contextHash ? [] : [context.text];
+  texts.push(await maskFreeText(privacy.masker, privacy.policy, text));
+  const turns: Turn[] = [...chat.turns, { role: "user", texts }];
 
   for (let step = 0; ; step++) {
     if (step >= MAX_STEPS) {
       emit({ type: "text", delta: "\n\nI stopped here because this took too many steps. Ask me to continue if you want me to carry on." });
       break;
     }
-    const message = await streamStep(messages, emit, signal, privacy.masker);
-    if (!message) break;
-    assertUsable(message);
-
-    if (message.stop_reason === "pause_turn") {
-      messages.push({ role: "assistant", content: message.content });
-      continue;
-    }
-    const calls = message.content.filter((block): block is BetaToolUseBlock => block.type === "tool_use");
-    if (calls.length > 0 && message.stop_reason === "max_tokens") {
-      throw new Error("The AI's response was cut off before a tool call finished. Try a narrower question.");
-    }
-    messages.push({ role: "assistant", content: message.content });
+    const { calls, raw, stop, text: answer } = await runStep(provider, turns, origin, emit, signal, privacy);
+    if (calls.length > 0 && stop === "length") throw new AiError(CUT_OFF);
+    turns.push({ role: "assistant", text: answer, calls, raw, origin });
+    if (stop === "continue") continue;
     if (calls.length === 0) {
-      if (message.stop_reason === "max_tokens") emit({ type: "text", delta: "\n\n(Response cut off at the length limit.)" });
+      if (stop === "length") emit({ type: "text", delta: "\n\n(Response cut off at the length limit.)" });
+      else if (!answer.trim()) emit({ type: "text", delta: "The model gave an empty answer. Try rephrasing, or choose another model in Settings." });
       break;
     }
-    // All results go back in one message, as parallel calls expect.
-    messages.push({ role: "user", content: await runToolCalls(calls, emit, privacy) });
+    // All results go back together, as parallel calls expect.
+    turns.push({ role: "tool", results: await runToolCalls(calls, step, emit, privacy) });
   }
 
-  chat.api = messages;
+  chat.turns = turns;
   chat.contextHash = context.hash;
-  chat.transcriptVersion = TRANSCRIPT_VERSION;
   chat.masks = privacy.masker.tokens;
 }

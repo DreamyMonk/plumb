@@ -25,6 +25,10 @@ body:
       description: The version is shown at the top of Settings.
     validations:
       required: true
+  - type: input
+    id: ai
+    attributes:
+      label: AI service and model, if it involves the AI
   - type: textarea
     id: log
     attributes:

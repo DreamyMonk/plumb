@@ -1,10 +1,11 @@
+import type { AiProvider } from "./ai-providers";
 import type { LiveUpdate } from "./types";
 
 // Messages between the main process and the engine process.
 
 /** Sent to the engine only. Never forwarded to a window. */
 export interface EngineSettings {
-  apiKey: string | null;
+  ai: { provider: AiProvider; model: string; address: string; key: string | null };
   kafkaUsername: string | null;
   kafkaPassword: string | null;
   ingestPort: number;

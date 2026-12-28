@@ -23,6 +23,16 @@ Runs automatically on import, and every change is reported:
 
 Judgment calls, like filling missing values or removing outliers, are only suggested. **Review with AI** also looks for problems rules can't see, such as a misspelled city. Nothing changes until you press Apply, and every applied step can be undone.
 
+## Choosing an AI
+
+In **Settings → AI**, pick a service, enter its key or address, and press **Save and test**. The test lists the service's models and never runs one, so it costs nothing. Leave the model empty the first time to see what's available. Plumb remembers a key and model for each service.
+
+- **Tools.** Chat needs a model that can use tools. OpenRouter's list shows only those, and Plumb checks Ollama models for you.
+- **Ollama.** Get a model first, for example `ollama pull llama3.2`. Plumb asks Ollama for a context of 16,000 tokens or more, which takes extra memory.
+- **LM Studio and other local servers.** Set the context length to at least 16,000 yourself. With less, the model loses part of its instructions and gives poor answers.
+- **ChatGPT.** An OpenAI API key is billed separately from a ChatGPT subscription.
+- **Switching.** You can change model partway through a chat. The new one sees what was said and the results so far.
+
 ## Chat
 
 The AI writes SQL against your tables, charts the results, and can run forecasts and train models. Every chart has a data table view and a CSV download, and can be pinned to a dashboard.

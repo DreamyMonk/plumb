@@ -31,11 +31,24 @@ The [guide](docs/GUIDE.md) covers each part and its limits.
 | --- | --- |
 | ![Quality score, automatic fixes and suggested fixes for a table](docs/images/cleaning.png) | ![Revenue forecast with a likely range and measured accuracy](docs/images/forecast.png) |
 
+## Bring your own AI
+
+Choose any of these in Settings, and switch whenever you like, even partway through a chat:
+
+| Service | Where it runs | You need |
+| --- | --- | --- |
+| Anthropic (Claude), OpenAI (ChatGPT), Google (Gemini) | Online | An API key |
+| [OpenRouter](https://openrouter.ai) | Online, with hundreds of models | One API key |
+| [Ollama](https://ollama.com) or [LM Studio](https://lmstudio.ai), for Llama, Qwen, Gemma and others | Your computer, free and offline | A model you have downloaded |
+| Anything with an OpenAI-compatible API, such as vLLM, llama.cpp, Groq or Mistral | Wherever you point it | Its address |
+
+The model must support tools. Larger models give better answers: small local ones make more mistakes, so check their numbers.
+
 ## What goes online
 
-Chat, AI review, metric suggestions and building dashboards use an online AI service, with your own API key. The service charges you for what you use. These features send table and column names, statistics, small samples and query results, with [personal data masked first](docs/PRIVACY.md#how-personal-data-is-masked). Masking is automatic and can miss things, so read its limits before using sensitive data.
+Chat, AI review, metric suggestions and building dashboards send table and column names, statistics, small samples and query results to the service you choose, with [personal data masked first](docs/PRIVACY.md#how-personal-data-is-masked). Online services charge you for what you use. Masking is automatic and can miss things, so read its limits before using sensitive data. **With a model on your own computer, none of this leaves it.**
 
-Everything else runs on your computer and works without a key. Plumb has no accounts, analytics or tracking.
+Everything else runs on your computer and works without any AI. Plumb has no accounts, analytics or tracking.
 
 ## Install
 
@@ -43,7 +56,7 @@ Get the installer for your system from [Releases](https://github.com/DreamyMonk/
 
 Installers aren't code-signed yet, so your system may warn about an unknown publisher.
 
-Open Plumb and press **Load sample data** to look around. To turn on the AI, add a key from [Anthropic](https://platform.claude.com/settings/keys) in Settings.
+Open Plumb and press **Load sample data** to look around. To turn on the AI, choose a service in Settings.
 
 **Used the older version that ran in a browser?** In Settings, press **Choose old Plumb folder** to copy your tables, chats and dashboards over.
 

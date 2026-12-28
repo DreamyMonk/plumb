@@ -3,8 +3,10 @@
 ## Your data
 
 - Everything is stored in one folder in your user profile. **Settings → Open data folder** shows it, and uninstalling Plumb leaves it in place.
-- The AI features send table and column names, column statistics, small samples and query results to the AI service. Personal data in them is masked first, as described below.
-- Your API key and Kafka password are encrypted with your operating system's own secure storage. No screen can read them back.
+- The AI features send table and column names, column statistics, small samples and query results to the AI service you choose. If that is a model on your own computer, they stay there. Personal data in them is masked first, as described below.
+- API keys and the Kafka password are encrypted with your operating system's own secure storage. No screen can read them back. A key is only ever sent to the service it was entered for: if you change that service's address, Plumb forgets the key.
+- Plumb refuses unencrypted `http://` addresses for AI services outside your own network.
+- Conversations with OpenAI are sent with storage turned off. Each online service has its own rules on what it keeps, so check them.
 - Database connection strings are used for one import and never saved.
 - A Slack or Discord webhook address, if you add one, is saved as plain text in the data folder.
 - Plumb has no accounts, analytics or tracking.

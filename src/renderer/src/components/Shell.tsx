@@ -142,8 +142,8 @@ export function Shell({ children }: { children: ReactNode }) {
 
         <div className="ml-auto md:ml-0 flex items-center gap-1 px-3 max-sm:px-1 md:h-12 md:border-t border-line shrink-0">
           {status && !status.aiConfigured ? (
-            <Link href="/settings" title="Add an API key to use chat, dashboards and AI review." className="flex items-center gap-1 text-[12px] text-warn truncate">
-              <KeyRound size={13} aria-hidden /> <span className="max-md:hidden">Add API key</span>
+            <Link href="/settings" title="Choose an AI service to use chat, dashboards and AI review." className="flex items-center gap-1 text-[12px] text-warn truncate">
+              <KeyRound size={13} aria-hidden /> <span className="max-md:hidden">Set up AI</span>
             </Link>
           ) : (
             <span className="text-[11.5px] text-ink-3 truncate max-md:hidden">{status ? "AI ready" : ""}</span>

@@ -6,6 +6,7 @@ Plumb is now a desktop app, and open source under the GNU AGPL, version 3 or lat
 
 ### Added
 
+- A choice of AI: Anthropic, OpenAI, Gemini, OpenRouter, Ollama, LM Studio or any OpenAI-compatible service
 - A new logo and app icon
 - A Windows installer, with build settings for macOS and Linux
 - Settings screen, with keys encrypted by the operating system

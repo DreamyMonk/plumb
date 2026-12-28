@@ -1,4 +1,3 @@
-import type { BetaToolUnion } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import { z } from "zod";
 import { forecastTable, scoreModel, trainTable } from "../analysis/analytics";
 import { buildChart } from "../analysis/charts";
@@ -10,9 +9,10 @@ import type { ChartSpec, QueryData, ToolArtifact } from "@shared/types";
 import { maskData } from "../privacy/policy";
 import { toJsonSchema } from "./client";
 import { describeTable, type Privacy } from "./context";
+import type { ToolSpec } from "./providers/types";
 
 export interface ToolOutcome {
-  /** What Claude reads. */
+  /** What the AI reads. */
   content: string;
   /** What the user sees. */
   artifact?: ToolArtifact;
@@ -25,7 +25,7 @@ interface ToolDef<S extends z.ZodType> {
   description: string;
   schema: S;
   label: (input: z.infer<S>) => string;
-  /** `privacy` masks anything personal in what Claude reads. The artifact keeps real values. */
+  /** `privacy` masks anything personal in what the AI reads. The artifact keeps real values. */
   run: (input: z.infer<S>, privacy: Privacy) => Promise<ToolOutcome>;
 }
 
@@ -36,7 +36,7 @@ const MAX_CELL = 200;
 
 /**
  * A compact, bounded CSV view of a result, so one query can't flood the conversation.
- * Only the rows Claude will read are masked; the rest never leave the machine.
+ * Only the rows the AI will read are masked; the rest never leave the machine.
  */
 async function resultForModel(data: QueryData, privacy: Privacy): Promise<string> {
   const names = data.columns.map((c) => c.name);
@@ -375,12 +375,11 @@ const queryMetric = define({
 const tools = [describeTableTool, runSql, createChart, forecast, trainModel, predict, findAnomalies, explainDate, measureEvent, queryMetric];
 
 /** Fixed and in a fixed order: the request's tool list must never vary inside a conversation. */
-export const toolDefinitions = tools.map((tool) => ({
+export const toolDefinitions: ToolSpec[] = tools.map((tool) => ({
   name: tool.name,
   description: tool.description,
-  input_schema: toJsonSchema(tool.schema),
-  eager_input_streaming: true,
-})) as BetaToolUnion[];
+  parameters: toJsonSchema(tool.schema),
+}));
 
 /** Labels are shown to the user, so they're built from the unmasked input. */
 export function toolLabel(name: string, input: unknown): string {
@@ -390,14 +389,14 @@ export function toolLabel(name: string, input: unknown): string {
 }
 
 /**
- * Runs a tool for Claude. Tokens in the input (for example inside SQL) become real values
+ * Runs a tool for the AI. Tokens in the input (for example inside SQL) become real values
  * before anything runs, and the text that goes back is checked one last time for personal
  * values, which catches a database error that quotes one.
  */
 export async function runTool(name: string, input: unknown, privacy: Privacy): Promise<ToolOutcome> {
   const tool = tools.find((t) => t.name === name) as ToolDef<z.ZodType> | undefined;
   if (!tool) throw new Error(`Unknown tool ${name}`);
-  // Eager streaming skips server-side validation, so a truncated input is caught here.
+  // No service promises valid input, so wrong or truncated ones are caught here.
   const parsed = tool.schema.safeParse(privacy.masker.unmaskInput(input));
   if (!parsed.success) {
     throw new Error(`Invalid input: ${parsed.error.issues.map((i) => `${i.path.join(".")} ${i.message}`).join("; ")}`);

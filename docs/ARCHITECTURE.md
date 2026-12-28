@@ -42,6 +42,14 @@ Both paths must give the same result. When you change a cleaning rule, change it
 
 `storage/db.ts` opens DuckDB with external access off, except for the import folder, and then locks the configuration so no SQL can change it. Any SQL the app didn't write itself must go through `safeQuery`, which allows a single `SELECT`, refuses file functions, and stops after 30 seconds.
 
+## How AI services plug in
+
+`src/engine/ai/providers` has one adapter for each kind of API: Anthropic, OpenAI's Responses API, OpenAI-compatible chat completions, and Ollama. Each implements the small `Provider` interface in `types.ts`, and nothing outside that folder knows which one is in use.
+
+Chats are stored as `Turn`s, which any adapter can turn into its own messages. An assistant turn also keeps the service's original message, because some hold signed reasoning that must be sent back unchanged. It is replayed only to the same service, model and prompt. Any other gets a plain version, which is what lets a chat switch models.
+
+To add a service that speaks one of these formats, add it to `src/shared/ai-providers.ts` and to `connect()` in `src/engine/ai/client.ts`.
+
 ## What the AI sees
 
 `ai/context.ts` limits what is sent whatever the table size: at most 40 tables, 80 columns and a few rows. `privacy/` replaces personal values with tokens before anything leaves the computer, and puts them back in the SQL and answers that return.

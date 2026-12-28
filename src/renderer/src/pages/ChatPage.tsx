@@ -130,17 +130,33 @@ export function ChatPage() {
   const input = useRef<HTMLTextAreaElement>(null);
   const stick = useRef(true);
 
-  const open = useCallback(async (id: string) => {
-    setError(null);
-    try {
-      const chat = await api<{ id: string; ui: UiMessage[] }>(`/api/chats/${id}`);
-      setActiveId(chat.id);
-      setMessages(chat.ui);
-      window.history.replaceState(null, "", `/chat?id=${chat.id}`);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    }
+  // Refs, because a message can be sent while a chat is still loading: it must wait, then
+  // go to that chat. Only the chat opened last may fill the screen.
+  const current = useRef<string | null>(null);
+  const opening = useRef<Promise<void> | null>(null);
+
+  const show = useCallback((id: string | null) => {
+    current.current = id;
+    setActiveId(id);
+    window.history.replaceState(null, "", id ? `/chat?id=${id}` : "/chat");
   }, []);
+
+  const open = useCallback((id: string) => {
+    setError(null);
+    const load = async (isLatest: () => boolean) => {
+      try {
+        const chat = await api<{ id: string; ui: UiMessage[] }>(`/api/chats/${id}`);
+        if (!isLatest()) return;
+        show(chat.id);
+        setMessages(chat.ui);
+      } catch (e) {
+        if (isLatest()) setError(e instanceof Error ? e.message : String(e));
+      }
+    };
+    const loading: Promise<void> = load(() => opening.current === loading);
+    opening.current = loading;
+    return loading;
+  }, [show]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -164,10 +180,10 @@ export function ChatPage() {
   }, [messages]);
 
   const reset = () => {
-    setActiveId(null);
+    opening.current = null;
+    show(null);
     setMessages([]);
     setError(null);
-    window.history.replaceState(null, "", "/chat");
     input.current?.focus();
   };
 
@@ -178,6 +194,7 @@ export function ChatPage() {
     setError(null);
     setStreaming(true);
     stick.current = true;
+    await opening.current;
     const abort = new AbortController();
     controller.current = abort;
     const user: UiMessage = { id: `u${Date.now()}`, role: "user", parts: [{ type: "text", text: trimmed }] };
@@ -186,11 +203,10 @@ export function ChatPage() {
     const update = (fn: (message: UiMessage) => UiMessage) => setMessages((list) => list.map((m) => (m.id === assistantId ? fn(m) : m)));
 
     try {
-      let id = activeId;
+      let id = current.current;
       if (!id) {
         id = (await post<{ id: string }>("/api/chats")).id;
-        setActiveId(id);
-        window.history.replaceState(null, "", `/chat?id=${id}`);
+        show(id);
       }
       const response = await fetch(`/api/chats/${id}/messages`, {
         method: "POST",
@@ -248,7 +264,7 @@ export function ChatPage() {
             ) : (
               <div className="pt-16">
                 <h1 className="text-[22px] font-semibold tracking-tight">What do you want to know?</h1>
-                <p className="text-ink-2 mt-1">The AI writes SQL against your tables, charts the results and checks its numbers. Questions, query results and sample rows are sent to an outside AI service, with names, emails, phone numbers and other personal data replaced by tokens first.</p>
+                <p className="text-ink-2 mt-1">The AI writes SQL against your tables, charts the results and checks its numbers. Questions, query results and sample rows are sent to the AI service you chose in Settings, with names, emails, phone numbers and other personal data replaced by tokens first.</p>
                 <div className="mt-5 grid sm:grid-cols-2 gap-2">
                   {starters(focused).map((prompt) => (
                     <button key={prompt} type="button" onClick={() => void send(prompt)} className="text-left rounded-xl border border-line bg-surface p-3 text-[13.5px] hover:border-ink-3 transition-colors cursor-pointer">{prompt}</button>

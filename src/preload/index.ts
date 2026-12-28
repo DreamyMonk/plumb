@@ -21,7 +21,7 @@ const bridge: PlumbBridge = {
   settings: {
     get: () => ipcRenderer.invoke(CHANNELS.settingsGet),
     update: (patch) => ipcRenderer.invoke(CHANNELS.settingsUpdate, patch),
-    setApiKey: (key) => ipcRenderer.invoke(CHANNELS.setApiKey, key),
+    setAi: (choice) => ipcRenderer.invoke(CHANNELS.setAi, choice),
     setKafkaCredentials: (credentials) => ipcRenderer.invoke(CHANNELS.setKafka, credentials),
   },
   data: {

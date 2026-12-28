@@ -3,7 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { DATA_DIR } from "../config";
 import type { AlertHistoryEntry, AlertRule, Dashboard, Dataset, EventNote, Metric, ModelSummary, StreamInfo, TableLink, UiMessage, WebhookFormat } from "@shared/types";
-import type { BetaMessageParam } from "@anthropic-ai/sdk/resources/beta/messages/messages";
+import type { Turn } from "../ai/providers/types";
 
 export const newId = () => randomUUID().slice(0, 8);
 
@@ -66,12 +66,10 @@ export interface StoredChat {
   title: string;
   createdAt: string;
   updatedAt: string;
-  /** The exact API transcript. Append-only: thinking blocks must be replayed unchanged. */
-  api: BetaMessageParam[];
+  /** What the AI has seen. Append-only: signed reasoning in it must be replayed unchanged. */
+  turns: Turn[];
   ui: UiMessage[];
   contextHash?: string;
-  /** Identifies the system prompt and tools this transcript was produced with. */
-  transcriptVersion?: string;
   /** Token to real value, so earlier tokens still resolve. Stays on this machine. */
   masks?: Record<string, string>;
 }

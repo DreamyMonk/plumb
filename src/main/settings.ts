@@ -1,4 +1,5 @@
-import type { Preferences, SettingsView } from "@shared/desktop";
+import { addressProblem, AI_PROVIDERS, PROVIDER_INFO, type AiProvider } from "@shared/ai-providers";
+import type { AiChoice, AiView, Preferences, SecretState, SettingsView } from "@shared/desktop";
 import type { EngineSettings } from "@shared/engine-protocol";
 import { app, safeStorage } from "electron";
 import fs from "node:fs";
@@ -15,11 +16,40 @@ const preferences = z.object({
 });
 export const preferencesPatch = preferences.partial().strict();
 
-const SECRETS = ["apiKey", "kafkaUsername", "kafkaPassword"] as const;
+const providerName = z.enum(AI_PROVIDERS);
+const perProvider = z.partialRecord(providerName, z.string());
+
+/** What a screen may ask for when it sets up the AI. */
+export const aiChoice = z
+  .object({
+    provider: providerName,
+    model: z.string().trim().max(200),
+    address: z.string().trim().max(500).optional(),
+    key: z.string().trim().min(1).max(4000).nullable().optional(),
+  })
+  .strict()
+  .superRefine(({ provider, address }, context) => {
+    const problem = address && PROVIDER_INFO[provider].ownAddress ? addressProblem(address) : null;
+    if (problem) context.addIssue({ code: "custom", path: ["address"], message: problem });
+  });
+
+const SECRETS = ["apiKey", "openaiKey", "geminiKey", "openrouterKey", "ollamaKey", "lmstudioKey", "customKey", "kafkaUsername", "kafkaPassword"] as const;
 type SecretName = (typeof SECRETS)[number];
+
+/** Anthropic's key came first, and keeps its plain name so saved ones still work. */
+const keyName = (provider: AiProvider): SecretName => (provider === "anthropic" ? "apiKey" : `${provider}Key`);
+
+const origin = (address: string | undefined) => {
+  try {
+    return new URL(address ?? "").origin;
+  } catch {
+    return "";
+  }
+};
 
 const stored = z.object({
   preferences: preferences.catch({ keepRunning: false, ingestPort: DEFAULT_INGEST_PORT, ingestLan: false }),
+  ai: z.object({ provider: providerName, models: perProvider, addresses: perProvider }).catch({ provider: "anthropic", models: {}, addresses: {} }),
   /** Encrypted with a key held by the operating system, then base64. Never plain text. */
   secrets: z.partialRecord(z.enum(SECRETS), z.string()).catch({}),
   window: z.object({ width: z.number(), height: z.number(), maximized: z.boolean() }).optional().catch(undefined),
@@ -37,7 +67,7 @@ export class SettingsStore {
   private readonly secrets: Partial<Record<SecretName, string>> = {};
 
   constructor() {
-    this.data = stored.parse(this.read() ?? { preferences: null, secrets: null });
+    this.data = stored.parse(this.read() ?? { preferences: null, ai: null, secrets: null });
     for (const name of SECRETS) {
       const encrypted = this.data.secrets[name];
       if (!encrypted) continue;
@@ -83,6 +113,41 @@ export class SettingsStore {
     this.save();
   }
 
+  private aiFor(provider: AiProvider): { model: string; address: string } {
+    const info = PROVIDER_INFO[provider];
+    const own = info.ownAddress ? this.data.ai.addresses[provider] : undefined;
+    return { model: this.data.ai.models[provider] ?? info.defaultModel ?? "", address: own || info.address || "" };
+  }
+
+  setAi({ provider, model, address, key }: AiChoice): void {
+    const { ai } = this.data;
+    const before = this.aiFor(provider).address;
+    ai.provider = provider;
+    if (model) ai.models[provider] = model;
+    else delete ai.models[provider];
+    if (PROVIDER_INFO[provider].ownAddress && address !== undefined) {
+      if (address) ai.addresses[provider] = address;
+      else delete ai.addresses[provider];
+    }
+    // A key is for one service. It must not be sent to a different address later.
+    const moved = origin(before) !== origin(this.aiFor(provider).address);
+    if (key !== undefined || moved) this.setSecrets({ [keyName(provider)]: key ?? null });
+    else this.save();
+  }
+
+  private keyState(provider: AiProvider): SecretState {
+    if (this.secrets[keyName(provider)]) return "saved";
+    return PROVIDER_INFO[provider].envKeys.some((name) => process.env[name]) ? "environment" : "none";
+  }
+
+  private aiView(): AiView {
+    const { provider, models, addresses } = this.data.ai;
+    const { model, address } = this.aiFor(provider);
+    const keys = Object.fromEntries(AI_PROVIDERS.map((name) => [name, this.keyState(name)])) as AiView["keys"];
+    const ready = Boolean(model && address && (PROVIDER_INFO[provider].key === "optional" || keys[provider] !== "none"));
+    return { provider, models, addresses, keys, ready };
+  }
+
   setSecrets(values: Partial<Record<SecretName, string | null>>): void {
     for (const [name, value] of Object.entries(values) as [SecretName, string | null][]) {
       delete this.data.secrets[name];
@@ -96,7 +161,7 @@ export class SettingsStore {
 
   forEngine(): EngineSettings {
     return {
-      apiKey: this.secrets.apiKey ?? null,
+      ai: { provider: this.data.ai.provider, ...this.aiFor(this.data.ai.provider), key: this.secrets[keyName(this.data.ai.provider)] ?? null },
       kafkaUsername: this.secrets.kafkaUsername ?? null,
       kafkaPassword: this.secrets.kafkaPassword ?? null,
       ingestPort: this.preferences.ingestPort,
@@ -108,7 +173,7 @@ export class SettingsStore {
     const { env } = process;
     return {
       ...this.preferences,
-      apiKey: this.secrets.apiKey ? "saved" : env.ANTHROPIC_API_KEY || env.ANTHROPIC_AUTH_TOKEN ? "environment" : "none",
+      ai: this.aiView(),
       kafkaCredentials: this.secrets.kafkaPassword ? "saved" : env.KAFKA_SASL_PASSWORD ? "environment" : "none",
       canSaveSecrets: canSaveSecrets(),
       dataFolder: workspaceDir(),

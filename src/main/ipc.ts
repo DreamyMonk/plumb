@@ -1,4 +1,5 @@
-import { APP_ORIGIN, CHANNELS, type KeyCheck } from "@shared/desktop";
+import type { AiCheck } from "@shared/ai-providers";
+import { APP_ORIGIN, CHANNELS } from "@shared/desktop";
 import type { ImportResult } from "@shared/types";
 import { BrowserWindow, ipcMain, shell, type IpcMainInvokeEvent } from "electron";
 import path from "node:path";
@@ -6,7 +7,7 @@ import { z } from "zod";
 import { bringOver } from "./bring-over";
 import type { Engine } from "./engine-process";
 import { workspaceDir } from "./paths";
-import { preferencesPatch, type SettingsStore } from "./settings";
+import { aiChoice, preferencesPatch, type SettingsStore } from "./settings";
 
 /** Registers a handler that answers only Plumb's own top-level page, with checked input. */
 function handle<T extends z.ZodType>(channel: string, schema: T, run: (input: z.infer<T>, window: BrowserWindow) => unknown): void {
@@ -31,10 +32,10 @@ export function registerIpc(engine: Engine, settings: SettingsStore): void {
     return settings.view();
   });
 
-  handle(CHANNELS.setApiKey, secret.nullable(), async (key) => {
-    settings.setSecrets({ apiKey: key });
+  handle(CHANNELS.setAi, aiChoice, async (choice) => {
+    settings.setAi(choice);
     engine.applySettings();
-    const check = key ? await engine.call<KeyCheck>("check-key", {}) : null;
+    const check = await engine.call<AiCheck>("check-ai", {});
     return { settings: settings.view(), check };
   });
 

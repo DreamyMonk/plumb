@@ -18,7 +18,8 @@ vi.mock("electron", () => ({
     },
   },
 }));
-const { SettingsStore, DEFAULT_INGEST_PORT, preferencesPatch } = await import("@main/settings");
+const { PROVIDER_INFO } = await import("@shared/ai-providers");
+const { SettingsStore, DEFAULT_INGEST_PORT, aiChoice, preferencesPatch } = await import("@main/settings");
 const { findWorkspace, replaceWorkspace } = await import("@main/bring-over");
 const file = path.join(root, "settings.json");
 afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -38,18 +39,18 @@ describe("settings", () => {
     store.setSecrets({ apiKey: "sk-secret-value" });
     expect(fs.readFileSync(file, "utf8")).not.toContain("sk-secret-value");
     const again = new SettingsStore();
-    expect(again.forEngine().apiKey).toBe("sk-secret-value");
-    expect(again.view().apiKey).toBe("saved");
+    expect(again.forEngine().ai.key).toBe("sk-secret-value");
+    expect(again.view().ai.keys.anthropic).toBe("saved");
     expect(JSON.stringify(again.view())).not.toContain("sk-secret-value");
     again.setSecrets({ apiKey: null });
-    expect(new SettingsStore().forEngine().apiKey).toBeNull();
+    expect(new SettingsStore().forEngine().ai.key).toBeNull();
   });
 
   it("keeps secrets off the disk when they can't be encrypted", () => {
     vault.available = false;
     const store = new SettingsStore();
     store.setSecrets({ apiKey: "sk-secret-value" });
-    expect(store.forEngine().apiKey).toBe("sk-secret-value");
+    expect(store.forEngine().ai.key).toBe("sk-secret-value");
     expect(JSON.parse(fs.readFileSync(file, "utf8")).secrets).toEqual({});
   });
 
@@ -59,7 +60,32 @@ describe("settings", () => {
     fs.writeFileSync(file, JSON.stringify({ preferences: { keepRunning: true, ingestPort: 5000, ingestLan: false }, secrets: { apiKey: Buffer.from([0, 1]).toString("base64") } }));
     const store = new SettingsStore();
     expect(store.preferences).toMatchObject({ keepRunning: true, ingestPort: 5000 });
-    expect(store.forEngine().apiKey).toBeNull();
+    expect(store.forEngine().ai.key).toBeNull();
+  });
+
+  it("remembers a model and key for each AI service", () => {
+    const store = new SettingsStore();
+    expect(store.forEngine().ai).toEqual({ provider: "anthropic", model: PROVIDER_INFO.anthropic.defaultModel, address: PROVIDER_INFO.anthropic.address, key: null });
+    store.setAi({ provider: "openrouter", model: "vendor/model", key: "or-secret" });
+    store.setAi({ provider: "ollama", model: "llama3.2", address: "http://127.0.0.1:11434" });
+    expect(store.forEngine().ai).toEqual({ provider: "ollama", model: "llama3.2", address: "http://127.0.0.1:11434", key: null });
+    expect(store.view().ai).toMatchObject({ ready: true, keys: { openrouter: "saved", ollama: "none" } });
+    store.setAi({ provider: "openrouter", model: "vendor/model" });
+    expect(new SettingsStore().forEngine().ai).toMatchObject({ provider: "openrouter", model: "vendor/model", key: "or-secret" });
+    expect(fs.readFileSync(file, "utf8")).not.toContain("or-secret");
+  });
+
+  it("never sends a key to a different address than it was entered for", () => {
+    const store = new SettingsStore();
+    store.setAi({ provider: "custom", model: "m", address: "https://one.example/v1", key: "secret" });
+    store.setAi({ provider: "custom", model: "m2", address: "https://one.example/v2" });
+    expect(store.forEngine().ai.key).toBe("secret");
+    store.setAi({ provider: "custom", model: "m2", address: "https://two.example/v1" });
+    expect(store.forEngine().ai.key).toBeNull();
+    // Services with a fixed address ignore one from a screen.
+    store.setAi({ provider: "openai", model: "m", address: "https://two.example/v1", key: "k" });
+    expect(store.forEngine().ai.address).toBe(PROVIDER_INFO.openai.address);
+    expect(aiChoice.safeParse({ provider: "custom", model: "m", address: "http://two.example/v1" }).success).toBe(false);
   });
 
   it("refuses settings that don't exist or don't fit", () => {

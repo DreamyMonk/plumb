@@ -114,7 +114,7 @@ export async function lookupPersonal(policy: PrivacyPolicy, candidates: Iterable
   return hits;
 }
 
-/** Masks the rows of a result that will be shown to Claude. Rows past `limit` are dropped. */
+/** Masks the rows of a result that will be shown to the AI. Rows past `limit` are dropped. */
 export async function maskData(masker: Masker, policy: PrivacyPolicy, data: QueryData, limit = data.rows.length): Promise<QueryData> {
   const kinds = data.columns.map((c) => policy.kindForResult(c.name));
   const pending: { row: Row; name: string; value: string }[] = [];
@@ -141,9 +141,9 @@ export async function maskData(masker: Masker, policy: PrivacyPolicy, data: Quer
 }
 
 /**
- * Masks free text: anything a person or Claude wrote, such as a typed question, a saved
+ * Masks free text: anything a person or the AI wrote, such as a typed question, a saved
  * table description or an event title. Shapes like emails are caught by pattern, and names
- * by matching them against personal columns. Text Claude wrote earlier had its tokens
+ * by matching them against personal columns. Text the AI wrote earlier had its tokens
  * swapped back for display, so it needs this as much as user input does.
  */
 export async function maskFreeText(masker: Masker, policy: PrivacyPolicy, text: string): Promise<string> {

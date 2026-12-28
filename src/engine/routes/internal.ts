@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { checkApiKey } from "../ai/client";
+import { checkAi } from "../ai/client";
 import { json } from "../http/respond";
 import type { Routes } from "../http/router";
 import { importFiles } from "../ingest/import";
@@ -12,5 +12,5 @@ export const internalRoutes: Routes = {
     return json(await importFiles(paths, reportProgress));
   },
 
-  "POST /internal/check-key": async () => json(await checkApiKey()),
+  "POST /internal/check-ai": async () => json(await checkAi()),
 };

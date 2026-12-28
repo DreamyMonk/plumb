@@ -67,7 +67,7 @@ async function tablePrompt(tables: Dataset[], privacy: Privacy): Promise<string>
 
 type Draft = z.infer<typeof widgetSchema>;
 
-/** Claude's plan uses tokens; the app runs and shows it with real values. */
+/** The AI's plan uses tokens; the app runs and shows it with real values. */
 function realDraft(draft: Draft, masker: Masker): Draft {
   return masker.unmaskInput(draft) as Draft;
 }
@@ -102,7 +102,7 @@ export async function generateDashboard({ tables, instruction, replaceId }: Gene
   progress(`Running ${design.widgets.length} queries`);
   let results = await Promise.all(design.widgets.map(async (widget) => tryBuild(realDraft(widget, masker))));
 
-  // The repair request carries Claude's own masked plan, and errors with values swapped out.
+  // The repair request carries the AI's own masked plan, and errors with values swapped out.
   const failed = results.flatMap((r, i) => (r.error ? [{ i, widget: design.widgets[i], error: masker.remask(r.error) }] : []));
   if (failed.length > 0) {
     progress(`Fixing ${failed.length} ${failed.length === 1 ? "query" : "queries"}`);

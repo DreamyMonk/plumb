@@ -1,3 +1,4 @@
+import type { AiCheck, AiProvider } from "./ai-providers";
 import type { ImportProgress } from "./engine-protocol";
 import type { ImportResult, LiveUpdate } from "./types";
 
@@ -15,17 +16,33 @@ export interface Preferences {
 
 /** What the Settings screen sees. Secrets are write-only: only whether one is set comes back. */
 export interface SettingsView extends Preferences {
-  apiKey: "saved" | "environment" | "none";
-  kafkaCredentials: "saved" | "environment" | "none";
+  ai: AiView;
+  kafkaCredentials: SecretState;
   /** False when this computer has no secure storage, so secrets last until the app closes. */
   canSaveSecrets: boolean;
   dataFolder: string;
   version: string;
 }
 
-export interface KeyCheck {
-  ok: boolean;
-  message: string;
+export type SecretState = "saved" | "environment" | "none";
+
+/** The AI service in use, and what is remembered for each of the others. */
+export interface AiView {
+  provider: AiProvider;
+  models: Partial<Record<AiProvider, string>>;
+  addresses: Partial<Record<AiProvider, string>>;
+  keys: Record<AiProvider, SecretState>;
+  /** Everything the chosen service needs has been entered. */
+  ready: boolean;
+}
+
+export interface AiChoice {
+  provider: AiProvider;
+  model: string;
+  /** Only for services whose address the user sets. */
+  address?: string;
+  /** Left out to keep the saved key. Null to remove it. */
+  key?: string | null;
 }
 
 export interface PlumbBridge {
@@ -37,7 +54,8 @@ export interface PlumbBridge {
   settings: {
     get(): Promise<SettingsView>;
     update(patch: Partial<Preferences>): Promise<SettingsView>;
-    setApiKey(key: string | null): Promise<{ settings: SettingsView; check: KeyCheck | null }>;
+    /** Saves the choice, then tests the connection without running a model. */
+    setAi(choice: AiChoice): Promise<{ settings: SettingsView; check: AiCheck }>;
     setKafkaCredentials(credentials: { username: string; password: string } | null): Promise<SettingsView>;
   };
   data: {
@@ -54,7 +72,7 @@ export const CHANNELS = {
   navigate: "app:navigate",
   settingsGet: "settings:get",
   settingsUpdate: "settings:update",
-  setApiKey: "settings:api-key",
+  setAi: "settings:ai",
   setKafka: "settings:kafka",
   openFolder: "data:open-folder",
   bringOver: "data:bring-over",

@@ -22,7 +22,7 @@ Screens reload as you edit. Restart the command after changing `src/main`, `src/
 npm run dev -- -- --user-data-dir=./.dev-data
 ```
 
-You can add an API key in Settings, or set `ANTHROPIC_API_KEY` in your terminal before starting. `KAFKA_SASL_USERNAME` and `KAFKA_SASL_PASSWORD` work the same way. A key saved in Settings comes first.
+You can add an API key in Settings, or set `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` or `OPENROUTER_API_KEY` in your terminal before starting. `KAFKA_SASL_USERNAME` and `KAFKA_SASL_PASSWORD` work the same way. A key saved in Settings comes first.
 
 ## Before you open a pull request
 
