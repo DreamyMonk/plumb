@@ -2,8 +2,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { processBatch, type BatchPayload } from "../src/lib/streams/kafka-batch";
-import { normalizeEpochs, parsePayload, toEvent } from "../src/lib/streams/payload";
+import { processBatch, type BatchPayload } from "@engine/streams/kafka-batch";
+import { normalizeEpochs, parsePayload, toEvent } from "@engine/streams/payload";
 
 describe("parsePayload", () => {
   it("reads one object, an array, wrappers and NDJSON", () => {
@@ -147,11 +147,11 @@ describe("processBatch (Kafka delivery)", () => {
 
 describe("appending to a real table", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "plumb-test-"));
-  let api: typeof import("../src/lib/streams/append");
-  let store: typeof import("../src/lib/store");
-  let db: typeof import("../src/lib/db");
-  let ingest: typeof import("../src/lib/ingest/ingest");
-  let events: typeof import("../src/lib/timeline");
+  let api: typeof import("@engine/streams/append");
+  let store: typeof import("@engine/storage/store");
+  let db: typeof import("@engine/storage/db");
+  let ingest: typeof import("@engine/ingest/ingest");
+  let events: typeof import("@engine/analysis/timeline");
 
   const stream = async (dedupeKey: string | null = null, target: "table" | "events" = "table") => {
     const id = store.newId();
@@ -165,11 +165,11 @@ describe("appending to a real table", () => {
 
   beforeAll(async () => {
     process.env.PLUMB_DATA_DIR = dir;
-    api = await import("../src/lib/streams/append");
-    store = await import("../src/lib/store");
-    db = await import("../src/lib/db");
-    ingest = await import("../src/lib/ingest/ingest");
-    events = await import("../src/lib/timeline");
+    api = await import("@engine/streams/append");
+    store = await import("@engine/storage/store");
+    db = await import("@engine/storage/db");
+    ingest = await import("@engine/ingest/ingest");
+    events = await import("@engine/analysis/timeline");
   });
 
   afterAll(() => {

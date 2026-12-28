@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { checkAnomaly, checkChange, checkStale, checkThreshold, completePeriods, transition, webhookBody, type Series } from "../src/lib/alerts/rules";
-import { addPeriods } from "../src/lib/ml/forecast";
+import { checkAnomaly, checkChange, checkStale, checkThreshold, completePeriods, transition, webhookBody, type Series } from "@engine/alerts/rules";
+import { addPeriods } from "@engine/ml/forecast";
 
 const daily = (values: number[], start = "2026-01-01"): Series => ({
   dates: values.map((_, i) => addPeriods(start, "day", i)),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { addPeriods, inferGrain, runForecast } from "../src/lib/ml/forecast";
-import { predictRow, trainForest } from "../src/lib/ml/forest";
+import { addPeriods, inferGrain, runForecast } from "@engine/ml/forecast";
+import { predictRow, trainForest } from "@engine/ml/forest";
 
 function monthlyDates(n: number) {
   return Array.from({ length: n }, (_, i) => addPeriods("2021-01-01", "month", i));

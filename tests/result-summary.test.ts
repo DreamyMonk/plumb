@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { summarizeResult } from "../src/lib/ai/result-summary";
-import { formatValue } from "../src/lib/format";
+import { summarizeResult } from "@engine/ai/result-summary";
+import { formatValue } from "@shared/format";
 
 const months = (count: number) => Array.from({ length: count }, (_, i) => ({ month: `m${i}`, revenue: i + 1 }));
 

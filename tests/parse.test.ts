@@ -1,8 +1,8 @@
 import * as XLSX from "xlsx";
 import { describe, expect, it } from "vitest";
-import { csvCell } from "../src/lib/format";
-import { cleanTable } from "../src/lib/ingest/clean";
-import { decodeText, detectDelimiter, objectsToRows, parseFile } from "../src/lib/ingest/parse";
+import { csvCell } from "@shared/format";
+import { cleanTable } from "@engine/ingest/clean";
+import { decodeText, detectDelimiter, objectsToRows, parseFile } from "@engine/ingest/parse";
 
 describe("detectDelimiter", () => {
   it.each([

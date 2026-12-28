@@ -1,23 +1,4 @@
 {
   "version": "0.0.1",
-  "configurations": [
-    {
-      "name": "plumb",
-      "runtimeExecutable": "npm",
-      "runtimeArgs": [
-        "run",
-        "dev"
-      ],
-      "port": 3000
-    },
-    {
-      "name": "plumb-live",
-      "runtimeExecutable": "npm",
-      "runtimeArgs": [
-        "run",
-        "start"
-      ],
-      "port": 3000
-    }
-  ]
+  "configurations": []
 }

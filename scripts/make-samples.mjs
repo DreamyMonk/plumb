@@ -1,4 +1,4 @@
-// Generates deliberately messy sample files in public/samples. Seeded, so output is stable.
+// Generates deliberately messy sample files in resources/samples. Seeded, so output is stable.
 import fs from "node:fs";
 import path from "node:path";
 
@@ -140,7 +140,7 @@ function customers() {
   return lines.join("\n");
 }
 
-const out = path.join(import.meta.dirname, "..", "public", "samples");
+const out = path.join(import.meta.dirname, "..", "resources", "samples");
 fs.mkdirSync(out, { recursive: true });
 fs.writeFileSync(path.join(out, "retail_orders.csv"), retailOrders());
 fs.writeFileSync(path.join(out, "customers.csv"), customers());

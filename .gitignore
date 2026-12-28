@@ -1,9 +1,9 @@
 node_modules
-.next
 out
+dist
+# Data from the older browser version. Bring it over from Settings, then delete it.
 .data
 *.tsbuildinfo
-next-env.d.ts
 .env
 .env.local
 .env.*.local

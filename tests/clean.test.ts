@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanTable, detectHeaderRow, parseDate, parseNumber, toColumnName } from "../src/lib/ingest/clean";
+import { cleanTable, detectHeaderRow, parseDate, parseNumber, toColumnName } from "@engine/ingest/clean";
 
 const col = (r: ReturnType<typeof cleanTable>, name: string) => r.columns.find((c) => c.name === name)!;
 

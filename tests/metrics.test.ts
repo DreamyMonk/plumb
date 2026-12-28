@@ -5,12 +5,12 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "plumb-metrics-"));
-let ingest: typeof import("../src/lib/ingest/ingest");
-let store: typeof import("../src/lib/store");
-let metricsLib: typeof import("../src/lib/metrics");
-let linksLib: typeof import("../src/lib/links");
-let runner: typeof import("../src/lib/alerts/runner");
-let db: typeof import("../src/lib/db");
+let ingest: typeof import("@engine/ingest/ingest");
+let store: typeof import("@engine/storage/store");
+let metricsLib: typeof import("@engine/analysis/metrics");
+let linksLib: typeof import("@engine/analysis/links");
+let runner: typeof import("@engine/alerts/runner");
+let db: typeof import("@engine/storage/db");
 
 const received: { text: string }[] = [];
 let server: http.Server;
@@ -20,12 +20,12 @@ const day = (offset: number) => new Date(Date.UTC(2026, 0, 1 + offset)).toISOStr
 
 beforeAll(async () => {
   process.env.PLUMB_DATA_DIR = dir;
-  ingest = await import("../src/lib/ingest/ingest");
-  store = await import("../src/lib/store");
-  metricsLib = await import("../src/lib/metrics");
-  linksLib = await import("../src/lib/links");
-  runner = await import("../src/lib/alerts/runner");
-  db = await import("../src/lib/db");
+  ingest = await import("@engine/ingest/ingest");
+  store = await import("@engine/storage/store");
+  metricsLib = await import("@engine/analysis/metrics");
+  linksLib = await import("@engine/analysis/links");
+  runner = await import("@engine/alerts/runner");
+  db = await import("@engine/storage/db");
 
   // Customers C1-C3; orders mostly for them, plus one for a customer who doesn't exist.
   await ingest.ingestTable(

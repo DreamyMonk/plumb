@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { chanceOfSoFew, detectAnomalies, eventImpact, expectedValues } from "../src/lib/ml/anomaly";
-import { addPeriods } from "../src/lib/ml/forecast";
+import { chanceOfSoFew, detectAnomalies, eventImpact, expectedValues } from "@engine/ml/anomaly";
+import { addPeriods } from "@engine/ml/forecast";
 
 const seeded = (seed: number) => () => {
   seed = (seed * 16807) % 2147483647;

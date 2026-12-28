@@ -1,0 +1,53 @@
+appId: io.github.dreamymonk.plumb
+productName: Plumb
+copyright: Copyright © The Plumb contributors
+directories:
+  output: dist
+  buildResources: resources
+files:
+  - out/**
+  - package.json
+  - "!**/*.map"
+  - "!**/*.{md,ts,mts,cts}"
+  # Licences of the packages shipped with the app, whatever their file type.
+  - "**/{LICENSE,LICENCE,NOTICE}*"
+  - "!**/{test,tests,__tests__,docs,example,examples}/**"
+extraResources:
+  - from: resources
+    to: .
+    filter: ["icon.png", "samples/**"]
+  - LICENSE
+electronLanguages: [en-US]
+asar: true
+# The database engine is native code, which can't run from inside the archive.
+asarUnpack:
+  - "**/node_modules/@duckdb/**"
+npmRebuild: false
+# Turns off ways to run other code through the installed app.
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
+artifactName: ${productName}-${version}-${os}-${arch}.${ext}
+win:
+  target: nsis
+  icon: resources/icon.png
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  deleteAppDataOnUninstall: false
+mac:
+  target: dmg
+  icon: resources/icon.png
+  category: public.app-category.business
+linux:
+  target: [AppImage, deb]
+  icon: resources/icon.png
+  category: Office
+  maintainer: The Plumb contributors
+publish: null

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { effectiveKind, isCard, isPhone, kindFromName, kindFromValues, luhn } from "../src/lib/privacy/detect";
-import { Masker, streamUnmasker } from "../src/lib/privacy/masker";
+import { effectiveKind, isCard, isPhone, kindFromName, kindFromValues, luhn } from "@shared/personal-data";
+import { Masker, streamUnmasker } from "@engine/privacy/masker";
 
 const key = Buffer.alloc(32, 7);
 
