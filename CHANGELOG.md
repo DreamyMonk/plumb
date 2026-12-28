@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 (unreleased)
+## 0.2.0 (2026-12-28)
 
 Plumb is now a desktop app, and open source under the GNU AGPL, version 3 or later.
 
@@ -22,6 +22,8 @@ Plumb is now a desktop app, and open source under the GNU AGPL, version 3 or lat
 ### Fixed
 
 - A stream request that doesn't declare its size can no longer go past the 50 MB limit
+- A message sent while a chat was still loading no longer goes to a new chat
+- The chat list stays visible in small windows
 
 ## 0.1.0
 
